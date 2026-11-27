@@ -1,0 +1,236 @@
+{
+  "generated_at": "2026-11-25T22:58:09",
+  "base": "http://localhost:5173/api",
+  "passed": 38,
+  "failed": 0,
+  "results": [
+    {
+      "case": "ACL-01",
+      "module": "auth",
+      "ok": true,
+      "detail": "anonymous KB status=401"
+    },
+    {
+      "case": "ACL-02",
+      "module": "auth",
+      "ok": true,
+      "detail": "register=201 roles=['user'] clearance=public"
+    },
+    {
+      "case": "ACL-02b",
+      "module": "auth",
+      "ok": true,
+      "detail": "login=200"
+    },
+    {
+      "case": "ACL-02c",
+      "module": "auth",
+      "ok": true,
+      "detail": "me=200"
+    },
+    {
+      "case": "ACL-04a",
+      "module": "auth",
+      "ok": true,
+      "detail": "reg login=200"
+    },
+    {
+      "case": "ACL-05a",
+      "module": "auth",
+      "ok": true,
+      "detail": "cs admin login=200"
+    },
+    {
+      "case": "ACL-05",
+      "module": "auth",
+      "ok": true,
+      "detail": "cs users status=200 count=1"
+    },
+    {
+      "case": "ACL-05b",
+      "module": "auth",
+      "ok": true,
+      "detail": "cs edit other dept status=404"
+    },
+    {
+      "case": "ACL-05c",
+      "module": "auth",
+      "ok": true,
+      "detail": "cs meta departments=['dept_cs']"
+    },
+    {
+      "case": "SETUP-UPLOAD",
+      "module": "setup",
+      "ok": true,
+      "detail": "uploaded=4"
+    },
+    {
+      "case": "HYB-02",
+      "module": "hybrid",
+      "ok": true,
+      "detail": "ES=4 Milvus=9"
+    },
+    {
+      "case": "ACL-03",
+      "module": "auth",
+      "ok": true,
+      "detail": "public->confidential status=404"
+    },
+    {
+      "case": "ACL-04",
+      "module": "auth",
+      "ok": true,
+      "detail": "regulation->regulation status=200"
+    },
+    {
+      "case": "ACL-03b",
+      "module": "auth",
+      "ok": true,
+      "detail": "public->internal status=404"
+    },
+    {
+      "case": "ACL-06a",
+      "module": "auth",
+      "ok": true,
+      "detail": "wukong user->cs file status=404"
+    },
+    {
+      "case": "ACL-06b",
+      "module": "auth",
+      "ok": true,
+      "detail": "cs admin->own file status=200"
+    },
+    {
+      "case": "ACL-06",
+      "module": "auth",
+      "ok": true,
+      "detail": "super admin->cs file status=200"
+    },
+    {
+      "case": "HYB-03",
+      "module": "hybrid",
+      "ok": true,
+      "detail": "search=200 dense=4 lexical=1 hit=True"
+    },
+    {
+      "case": "HYB-04",
+      "module": "hybrid",
+      "ok": true,
+      "detail": "public leaked=False items=1"
+    },
+    {
+      "case": "INT-01",
+      "module": "intent",
+      "ok": true,
+      "detail": "intent=refund source=l1 action=execute"
+    },
+    {
+      "case": "HITL-01",
+      "module": "hitl",
+      "ok": true,
+      "detail": "empty intent action=handoff"
+    },
+    {
+      "case": "INT-03",
+      "module": "intent",
+      "ok": true,
+      "detail": "bypassed=True source=disabled"
+    },
+    {
+      "case": "HITL-02",
+      "module": "hitl",
+      "ok": true,
+      "detail": "clarify action=clarify reason=中置信度 0.920，建议澄清"
+    },
+    {
+      "case": "RAGAS-01",
+      "module": "ragas",
+      "ok": true,
+      "detail": "rows=500 dev=300 test=200"
+    },
+    {
+      "case": "RAGAS-02",
+      "module": "ragas",
+      "ok": true,
+      "detail": "gold_missing=20"
+    },
+    {
+      "case": "RAGAS-03",
+      "module": "ragas",
+      "ok": true,
+      "detail": "4 passed in 0.05s"
+    },
+    {
+      "case": "RAGAS-04",
+      "module": "ragas",
+      "ok": true,
+      "detail": "quality report exists"
+    },
+    {
+      "case": "ORC-01",
+      "module": "orchestration",
+      "ok": true,
+      "detail": "query=200 answer_len=396 cites=4"
+    },
+    {
+      "case": "ORC-02",
+      "module": "orchestration",
+      "ok": true,
+      "detail": "trace=trc_78f43fe3e4524eea spans=['retrieve', 'generate']"
+    },
+    {
+      "case": "LLM-03",
+      "module": "routing",
+      "ok": true,
+      "detail": "model=qllm requested=qllm degradations=[]"
+    },
+    {
+      "case": "ORC-03",
+      "module": "routing",
+      "ok": true,
+      "detail": "empty query=200 model=extractive requested=qllm degradations=['retrieval_empty', 'no_documents']"
+    },
+    {
+      "case": "LLM-05",
+      "module": "routing",
+      "ok": true,
+      "detail": "token_usage={'prompt_tokens': 33, 'completion_tokens': 32, 'total_tokens': 65, 'cost': 0.0, 'currency': 'USD'}"
+    },
+    {
+      "case": "CACHE-01a",
+      "module": "cache",
+      "ok": true,
+      "detail": "chart=200 cache=l1_miss deltas=4"
+    },
+    {
+      "case": "CACHE-05",
+      "module": "cache",
+      "ok": true,
+      "detail": "header=trc_6f98ecc6bab844b7 done=trc_6f98ecc6bab844b7"
+    },
+    {
+      "case": "CACHE-01",
+      "module": "cache",
+      "ok": true,
+      "detail": "second cache=l1_exact layer=l1_exact"
+    },
+    {
+      "case": "CACHE-04",
+      "module": "cache",
+      "ok": true,
+      "detail": "health cache=public, max-age=5, stale-while-revalidate=10"
+    },
+    {
+      "case": "CACHE-06",
+      "module": "cache",
+      "ok": true,
+      "detail": "obs=200 keys=['hours', 'requests', 'cache', 'cache_hit_rate', 'degraded_requests', 'degradations', 'tokens', 'cost']"
+    },
+    {
+      "case": "FE-01",
+      "module": "frontend",
+      "ok": true,
+      "detail": "vite=200"
+    }
+  ]
+}

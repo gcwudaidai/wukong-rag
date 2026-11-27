@@ -1,0 +1,15 @@
+{
+  "high_threshold": 0.91,
+  "low_threshold": 0.9,
+  "min_margin": 0.15,
+  "calibration": {
+    "total": 270,
+    "execute": 252,
+    "clarify": 1,
+    "handoff": 17,
+    "wrong_execute": 8,
+    "wrong_execute_rate": 0.02963,
+    "l1_coverage": 0.844444,
+    "l2_calls": 42
+  }
+}

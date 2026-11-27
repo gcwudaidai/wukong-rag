@@ -1,0 +1,163 @@
+{
+  "thresholds": {
+    "high_threshold": 0.91,
+    "low_threshold": 0.9,
+    "min_margin": 0.15,
+    "l1_min_confidence": 0.85
+  },
+  "metrics": {
+    "total": 180,
+    "execute": 166,
+    "clarify": 5,
+    "handoff": 9,
+    "wrong_execute": 4,
+    "wrong_execute_rate": 0.022222,
+    "execute_coverage": 0.922222,
+    "clarify_rate": 0.027778,
+    "handoff_rate": 0.05,
+    "l1_coverage": 0.888889,
+    "l2_calls": 20,
+    "l2_call_rate": 0.111111
+  },
+  "per_class": {
+    "product_consult": {
+      "name": "产品/售前咨询",
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571,
+      "support": 30
+    },
+    "order_query": {
+      "name": "订单/物流查询",
+      "precision": 1.0,
+      "recall": 0.7667,
+      "f1": 0.8679,
+      "support": 30
+    },
+    "after_sales": {
+      "name": "售后/退换/维修",
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1": 0.9474,
+      "support": 30
+    },
+    "refund": {
+      "name": "退款/退货/赔付",
+      "precision": 0.9375,
+      "recall": 1.0,
+      "f1": 0.9677,
+      "support": 30
+    },
+    "complaint": {
+      "name": "投诉/不满/升级",
+      "precision": 1.0,
+      "recall": 0.9667,
+      "f1": 0.9831,
+      "support": 30
+    },
+    "other": {
+      "name": "其他/闲聊/无法判断",
+      "precision": 0.9655,
+      "recall": 0.9333,
+      "f1": 0.9492,
+      "support": 30
+    }
+  },
+  "confusion": {
+    "product_consult": {
+      "product_consult": 30,
+      "order_query": 0,
+      "after_sales": 0,
+      "refund": 0,
+      "complaint": 0,
+      "other": 0,
+      "none": 0
+    },
+    "order_query": {
+      "product_consult": 5,
+      "order_query": 23,
+      "after_sales": 0,
+      "refund": 2,
+      "complaint": 0,
+      "other": 0,
+      "none": 0
+    },
+    "after_sales": {
+      "product_consult": 3,
+      "order_query": 0,
+      "after_sales": 27,
+      "refund": 0,
+      "complaint": 0,
+      "other": 0,
+      "none": 0
+    },
+    "refund": {
+      "product_consult": 0,
+      "order_query": 0,
+      "after_sales": 0,
+      "refund": 30,
+      "complaint": 0,
+      "other": 0,
+      "none": 0
+    },
+    "complaint": {
+      "product_consult": 0,
+      "order_query": 0,
+      "after_sales": 0,
+      "refund": 0,
+      "complaint": 29,
+      "other": 1,
+      "none": 0
+    },
+    "other": {
+      "product_consult": 2,
+      "order_query": 0,
+      "after_sales": 0,
+      "refund": 0,
+      "complaint": 0,
+      "other": 28,
+      "none": 0
+    }
+  },
+  "latency_ms": {
+    "l1_p50": 0.181,
+    "l1_p95": 0.953,
+    "l1_p99": 3.966,
+    "l2_p50": 1134.168,
+    "l2_p95": 2919.586,
+    "l2_p99": 4145.271,
+    "end_to_end_p50": 0.2,
+    "end_to_end_p95": 1135.17,
+    "end_to_end_p99": 1694.65
+  },
+  "errors": [
+    {
+      "question": "质量有问题",
+      "expected": "after_sales",
+      "predicted": "product_consult",
+      "action": "execute",
+      "confidence": 0.921933
+    },
+    {
+      "question": "请问，我想问个别的事",
+      "expected": "other",
+      "predicted": "product_consult",
+      "action": "execute",
+      "confidence": 0.94297
+    },
+    {
+      "question": "订单申请退款后还能发货吗，谢谢",
+      "expected": "order_query",
+      "predicted": "refund",
+      "action": "execute",
+      "confidence": 0.99
+    },
+    {
+      "question": "请问，订单申请退款后还能发货吗",
+      "expected": "order_query",
+      "predicted": "refund",
+      "action": "execute",
+      "confidence": 0.99
+    }
+  ]
+}

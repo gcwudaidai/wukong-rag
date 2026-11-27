@@ -1,0 +1,54 @@
+// ============================================================
+// 全局样式中枢：被 src/main.ts 引入（仅此一处）
+// 新增全局样式请在此 @use，变量请写在 _variables.scss
+// ============================================================
+@use './variables' as *;
+@use './reset';
+
+// 设计变量同步为 CSS 自定义属性，方便非 sass 场景（如内联样式）使用
+:root {
+  --wk-color-primary: #{$primary};
+  --wk-color-success: #{$success};
+  --wk-color-danger: #{$danger};
+  --wk-text-primary: #{$text-primary};
+  --wk-text-secondary: #{$text-secondary};
+  --wk-bg-body: #{$bg-body};
+  --wk-radius-md: $radius-md;
+  --wk-shadow-md: #{$shadow-md};
+}
+
+body {
+  font-family: $font-family;
+  font-size: $font-size-base;
+  line-height: $line-height-base;
+  color: $text-primary;
+  background: $bg-body;
+}
+
+// ---- 通用布局工具类 ----
+.wk-page {
+  min-height: 100%;
+  padding: $space-5;
+}
+
+.wk-flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+// ---- 路由切换过渡（AppRootShell 的 <transition name="fade-slide">）----
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
