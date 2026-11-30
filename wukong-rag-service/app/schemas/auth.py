@@ -60,9 +60,18 @@ class UserOut(BaseModel):
     clearanceName: str | None = None
 
 
+class RefreshRequest(BaseModel):
+    """刷新令牌请求。"""
+
+    refresh_token: str = Field(..., min_length=1, max_length=512, description="登录时返回的刷新令牌")
+
+
 class TokenResponse(BaseModel):
-    """注册 / 登录成功后的响应。"""
+    """注册 / 登录 / 刷新成功后的响应。"""
 
     token: str
     token_type: str = "bearer"
+    refresh_token: str
+    expires_in: int = Field(..., description="访问令牌有效秒数")
+    refresh_expires_in: int = Field(..., description="刷新令牌有效秒数")
     user: UserOut

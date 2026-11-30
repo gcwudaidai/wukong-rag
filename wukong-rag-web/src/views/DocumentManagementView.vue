@@ -14,6 +14,7 @@ import {
   type KnowledgeBase,
 } from '@/api/upload'
 import type { FolderSummary } from '@/api/files'
+import { isUnauthorized } from '@/api/http'
 import { useKnowledgeStore } from '@/stores/knowledge'
 import { useUserStore } from '@/stores/user'
 
@@ -93,9 +94,11 @@ async function load(): Promise<void> {
     folders.value = knowledgeBases.map(knowledgeBaseToFolder)
     // 与智能助手左侧栏的「知识库」下拉框同源
     knowledgeStore.sync(folders.value.map((folder) => ({ id: folder.id, name: folder.name })))
-  } catch {
-    // 拉取失败时保留上一次的列表，避免页面突然变空；错误提示由 axios 拦截器统一处理
-    if (!folders.value.length) ElMessage.error('知识库列表加载失败，请稍后重试')
+  } catch (error) {
+    // 拉取失败时保留上一次的列表，避免页面突然变空；401 由 http 拦截器统一跳登录页，这里不再重复提示
+    if (!folders.value.length && !isUnauthorized(error)) {
+      ElMessage.error('知识库列表加载失败，请稍后重试')
+    }
   } finally {
     loading.value = false
   }

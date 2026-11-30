@@ -515,6 +515,7 @@ GET /api/audit/stats?action&actor&start_date&end_date -> AuditStats
 - 登录/注册成功后：token 写入 `localStorage.rag_token`、用户信息写入 `rag_user`；`http.ts` 的 `resolveToken()` 与流式问答的 `fetch` 都会自动带上，无需手动改任何请求
 - 刷新页面由 `stores/user.ts` 的 `restore()` 恢复登录态；顶栏头像下拉可以「退出登录」（清 token + 用户信息后回登录页）
 - **路由守卫**（`src/router/index.ts`）：未登录访问任何业务页 → `/login?redirect=<原路径>`，登录成功后原路返回；`meta.public` 的 `/login`、`/register` 对未登录放行，已登录访问则送回知识库。守卫只依赖 `localStorage`，不依赖 Pinia 是否已初始化
+- **登录过期（HTTP 401）自动跳登录页**：`http.ts` 的响应拦截器发现 401 → 先 `clearAuthStorage()`（清 `rag_token` / `rag_user`，否则守卫会拿旧 token 把人送回去）→ 弹一次「登录已过期，请重新登录」→ 回调 `onUnauthorized`（`main.ts` 里注册，用 `router.replace` 带 `redirect` 跳 `/login`）；并发请求在 1.5s 内只处理一次。页面自己的 catch 里用 `isUnauthorized(err)` 跳过重复的错误提示
 
 注册页字段与校验（与后端保持同一套文案）：
 

@@ -122,24 +122,29 @@ class LocalIntentClassifier:
         return _PROMPT_HEAD + f"用户：{q}\n答："
 
     def _infer(self, question: str) -> IntentPrediction:
-        self._load()
-        assert self._model is not None and self._tokenizer is not None
-        import torch
+        self._load()  # 确保模型加载好了（已加载就跳过）
+        assert self._model is not None and self._tokenizer is not None  # 断言：模型和分词器必须都在
+        import torch  # 局部导入，不在模块顶部导，省得没装依赖就整个模块崩
+        started = time.perf_counter()  # 打个计时起点，最后算耗时
+        prompt = self._prompt(question)  # 拼提示词：固定头 + 用户问题 + "答："
 
-        started = time.perf_counter()
-        prompt = self._prompt(question)
         inputs = self._tokenizer(
             prompt,
-            return_tensors="pt",
-            truncation=True,
-            max_length=1024,
-            add_special_tokens=False,
+            return_tensors="pt",  # 返回 PyTorch 张量格式
+            truncation=True,  # 太长就截断
+            max_length=1024,  # 最多 1024 个 token
+            add_special_tokens=False,  # 不加特殊符号（提示词里已经写死了格式）
         )
         device = getattr(self, "_device", "cpu")
         inputs = {key: value.to(device) for key, value in inputs.items()}
-        with torch.inference_mode():
-            outputs = self._model(**inputs)
-            logits = outputs.logits[0, -1]
+        with torch.inference_mode(): # 推理模式：不记录梯度，省内存、提速
+            outputs = self._model(**inputs)# 模型跑一遍
+            logits = outputs.logits[0, -1] # 取第 1 条、最后一个位置的原始分数
+            #从模型的几万个分数里获取那 6 个类别的分数，换算成概率、整理成好用的格式，存到 probs
+            #logits[self._label_token_ids] —— 真正"获取"的动作
+            #torch.softmax(..., dim=0) —— 分数换算成概率
+            #.float() —— 转成普通精度
+            #.cpu() —— 搬到内存
             probs = torch.softmax(logits[self._label_token_ids], dim=0).float().cpu()
 
         ranked = sorted(
@@ -147,17 +152,17 @@ class LocalIntentClassifier:
                 (INTENTS[i].id, float(probs[i]))
                 for i in range(len(INTENTS))
             ),
-            key=lambda item: item[1],
-            reverse=True,
+            key=lambda item: item[1],  # 按概率排
+            reverse=True,  # 从大到小
         )
-        elapsed = (time.perf_counter() - started) * 1000
+        elapsed = (time.perf_counter() - started) * 1000   # 耗时换算成毫秒
         return IntentPrediction(
-            intent=ranked[0][0],
-            confidence=ranked[0][1],
-            top2=ranked[:2],
-            source="l2",
-            latency_ms=elapsed,
-            model_available=True,
+            intent=ranked[0][0],  # 第一名的意图 ID
+            confidence=ranked[0][1],  # 第一名的概率 = 置信度
+            top2=ranked[:2],  # 前两名（L3 要用它算 top1-top2 间距）
+            source="l2",  # 标记来源是 L2 模型
+            latency_ms=elapsed,  # 耗时
+            model_available=True,  # 这次模型确实干活了
             reason="本地 Qwen2.5-0.5B 六分类",
         )
 

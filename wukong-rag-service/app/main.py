@@ -27,6 +27,7 @@ from app.routers.audit import router as audit_router
 from app.routers.chart import router as chart_router
 from app.routers.chat_sessions import router as chat_sessions_router
 from app.routers.eval import router as eval_router
+from app.routers.intent import router as intent_router
 from app.routers.legal import router as legal_router
 from app.routers.observability import router as observability_router
 from app.routers.order import router as order_router
@@ -151,6 +152,7 @@ app.include_router(chat_sessions_router, prefix=settings.api_prefix)
 app.include_router(order_router, prefix=settings.api_prefix)
 app.include_router(audit_router, prefix=settings.api_prefix)
 app.include_router(eval_router, prefix=settings.api_prefix)
+app.include_router(intent_router, prefix=settings.api_prefix)
 app.include_router(legal_router, prefix=settings.api_prefix)
 app.include_router(observability_router, prefix=settings.api_prefix)
 

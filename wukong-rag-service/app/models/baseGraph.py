@@ -227,14 +227,14 @@ class RAGGraph:
         except Exception as exc:  # noqa: BLE001 - 评估失败不阻断问答
             logger.warning("相关性评估失败，保留原始片段：%s", exc)
             relevant_indexes = None
-
+        #模型输出不合法时，不筛了，原样保留所有片段
         if relevant_indexes is None:
             return {
                 "documents": documents,
                 "citations": queryService.build_citations(documents),
                 "grade_reason": "grade_fallback",
             }
-
+        #按模型给出的编号，把对应位置的片段留下，其余丢弃
         kept = [
             document
             for index, document in enumerate(documents, start=1)
@@ -266,10 +266,10 @@ class RAGGraph:
 
     def after_grade(self, state: GraphState) -> Literal["rewrite_question", "generate"]:
         """全部不相关且未超过重写上限时回环，否则生成。"""
-        documents = state.get("documents") or []
-        rewrite_count = int(state.get("rewrite_count") or 0)
+        documents = state.get("documents") or [] # 评估后剩下的文档
+        rewrite_count = int(state.get("rewrite_count") or 0)# 已改写次数
         if not documents and rewrite_count < settings.rag_max_rewrites:
-            return "rewrite_question"
+            return "rewrite_question"# ← 触发改写
         return "generate"
 
     def rewrite_question(self, state: GraphState) -> dict[str, Any]:

@@ -68,6 +68,7 @@ def generate_answer(
     degradations: Sequence[str] = (),
 ) -> GenerationOutput:
     score = queryService.calculate_complexity(question) if complexity is None else complexity
+    #决定模型
     route = llm_router.route_for_complexity(score)
     tagged = list(degradations)
     context, context_documents = queryService.build_context_details_tokens(documents)
@@ -92,13 +93,13 @@ def generate_answer(
 
     messages = _messages(question, context)
     prompt_text = messages[0]["content"] + messages[1]["content"]
-
+    #挨个模型试（降级链）
     for model_name, llm in route.candidates:
         if not llm.is_available():
             tagged.append(f"{model_name}_unavailable")
             continue
         try:
-            if on_delta is not None:
+            if on_delta is not None: # 流式：逐字吐给前端
                 parts: list[str] = []
                 for piece in llm.stream(messages, max_tokens=1_200):
                     if not piece:
@@ -108,7 +109,7 @@ def generate_answer(
                 answer = "".join(parts).strip()
                 if not answer:
                     raise queryService.LLMError("模型返回空答案")
-            else:
+            else:  # 普通：一次性拿完整答案
                 answer = llm.invoke(messages, max_tokens=1_200).strip()
                 if not answer:
                     raise queryService.LLMError("模型返回空答案")

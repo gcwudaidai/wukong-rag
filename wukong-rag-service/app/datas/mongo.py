@@ -77,6 +77,11 @@ def get_observability_events() -> Collection:
     return get_db()["observability_events"]
 
 
+def get_refresh_tokens() -> Collection:
+    """刷新令牌集合：只保存令牌哈希，不保存明文。"""
+    return get_db()["refresh_tokens"]
+
+
 def init_db() -> None:
     """初始化集合与索引：用户名统一按小写做唯一约束（保留原始大小写展示）。"""
     get_users().create_index(
@@ -133,6 +138,15 @@ def init_db() -> None:
     get_eval_runs().create_index(
         [("started_at", -1)],
         name="idx_eval_runs_started",
+    )
+    get_refresh_tokens().create_index(
+        "expires_at",
+        expireAfterSeconds=0,
+        name="ttl_refresh_expires",
+    )
+    get_refresh_tokens().create_index(
+        [("user_id", 1), ("created_at", -1)],
+        name="idx_refresh_user_created",
     )
 
 

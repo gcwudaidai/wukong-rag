@@ -307,6 +307,7 @@ def search(
     try:
         dense = [
             _to_result_item(item)
+            #向量搜索
             for item in dense_search(
                 text,
                 department,
@@ -327,6 +328,7 @@ def search(
 
     lexical = [
         _to_result_item(item)
+        #BM25搜索
         for item in lexical_search(
             text,
             department,
@@ -337,11 +339,12 @@ def search(
             degradations=degradations,
         )
     ]
-
+    #融合
     fused = rrf_fuse(dense, lexical, limit=max(limit * 2, settings.rerank_top_n))
     reranked = False
     rerank_error: str | None = None
     if use_rerank:
+        #精排
         fused, reranked, rerank_error = _apply_rerank(text, fused, limit)
         if rerank_error:
             degradations.append("rerank_unavailable")

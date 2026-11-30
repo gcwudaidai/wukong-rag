@@ -62,6 +62,35 @@ def record_request(
     get_audit_logs().insert_one(document)
 
 
+def record_acl_event(
+    *,
+    user: dict[str, Any],
+    action: str,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    """写入 ACL 安全事件，供审计页筛选异常账号。
+
+    与 HTTP 审计共用 ``audit_logs`` 集合；``action`` 使用 ``auth.*``，
+    前端可通过操作筛选查看。记录失败不应阻断登录，调用方负责兜底。
+    """
+    username = str(user.get("username") or user.get("_id") or "unknown")
+    document: dict[str, Any] = {
+        "action": action,
+        "actor": username,
+        "actor_id": str(user.get("_id") or ""),
+        "status": 200,
+        "method": "SYSTEM",
+        "path": "auth.acl",
+        "duration_ms": 0.0,
+        "ip": "",
+        "created_at": datetime.now(_UTC),
+        "trace_id": "",
+    }
+    if detail:
+        document["detail"] = detail
+    get_audit_logs().insert_one(document)
+
+
 def _parse_day(value: str | None, *, end: bool = False) -> datetime | None:
     if not value:
         return None

@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>悟空记忆 · 本地短期 + 长期记忆</title>
+  <style>
+    :root {
+      --ink: #172033;
+      --muted: #7a8499;
+      --line: #e8ebf2;
+      --panel: #ffffff;
+      --bg: #f5f7fb;
+      --brand: #5b4bff;
+      --brand-2: #8a7dff;
+      --user: #5b4bff;
+      --assistant: #f0f2fa;
+      --green: #1c9b75;
+      --red: #d9534f;
+      font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--ink); overflow: hidden; }
+    button, textarea, input { font: inherit; }
+    button { cursor: pointer; border: 0; }
+    .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr) 300px; height: 100vh; }
+    .sidebar { background: #171b2d; color: #eef0ff; padding: 22px 16px 14px; display: flex; flex-direction: column; min-height: 0; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 20px; }
+    .brand-mark { width: 36px; height: 36px; border-radius: 12px; background: linear-gradient(145deg, var(--brand), #9a90ff); display: grid; place-items: center; font-size: 19px; }
+    .brand-name { font-weight: 700; letter-spacing: .3px; }
+    .brand-sub { color: #969fbe; font-size: 11px; margin-top: 2px; }
+    .new-btn { background: linear-gradient(135deg, var(--brand), var(--brand-2)); color: #fff; border-radius: 11px; padding: 11px 14px; text-align: left; font-weight: 600; box-shadow: 0 8px 22px rgba(91,75,255,.24); }
+    .new-btn:hover { filter: brightness(1.06); }
+    .section-label { color: #7f89a8; font-size: 11px; letter-spacing: .8px; margin: 24px 8px 10px; text-transform: uppercase; }
+    .session-list { overflow: auto; min-height: 0; padding-right: 2px; }
+    .session-list::-webkit-scrollbar { width: 4px; }
+    .session-list::-webkit-scrollbar-thumb { background: #363d59; border-radius: 4px; }
+    .session-row { display: flex; align-items: stretch; gap: 3px; margin-bottom: 3px; }
+    .session { flex: 1; min-width: 0; color: #cfd5ed; background: transparent; border-radius: 9px; padding: 9px 8px 9px 10px; text-align: left; display: block; }
+    .session:hover, .session.active { background: #272d46; color: #fff; }
+    .session-title { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .session-meta { font-size: 10px; color: #7f89a8; margin-top: 4px; }
+    .session-del { flex: 0 0 24px; border-radius: 7px; color: #7f89a8; background: transparent; font-size: 15px; opacity: .35; transition: .15s; }
+    .session-row:hover .session-del, .session-del:focus { opacity: 1; }
+    .session-del:hover { background: #3a2a3a; color: #ff9a9a; }
+    .sidebar-footer { margin-top: auto; border-top: 1px solid #2b314a; padding: 13px 6px 0; font-size: 11px; color: #8e98b6; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .footer-btn { color: #b9c1de; background: transparent; font-size: 11px; padding: 2px; }
+    .footer-btn:hover { color: #fff; }
+    .main { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--panel); }
+    .chat-header { min-height: 70px; border-bottom: 1px solid var(--line); padding: 14px 26px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .chat-title { font-weight: 700; font-size: 17px; }
+    .chat-sub { color: var(--muted); font-size: 12px; margin-top: 4px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill { background: #f0f2ff; color: var(--brand); border-radius: 999px; padding: 2px 8px; font-size: 10px; }
+    .header-actions { display: flex; gap: 8px; }
+    .ghost { background: #f4f6fb; color: #56617a; border-radius: 8px; padding: 8px 11px; font-size: 12px; }
+    .ghost:hover { background: #e9edf7; color: var(--ink); }
+    .chat { flex: 1; min-height: 0; overflow-y: auto; padding: 28px max(24px, 7vw); scroll-behavior: smooth; }
+    .empty { min-height: 100%; display: grid; place-items: center; text-align: center; color: var(--muted); }
+    .empty-card { max-width: 440px; padding: 30px; }
+    .empty-icon { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 20px; background: #f0efff; display: grid; place-items: center; font-size: 30px; }
+    .empty h2 { color: var(--ink); font-size: 20px; margin: 0 0 8px; }
+    .empty p { font-size: 13px; line-height: 1.8; margin: 0; }
+    .msg { display: flex; gap: 10px; margin: 0 0 20px; max-width: 860px; }
+    .msg.user { flex-direction: row-reverse; margin-left: auto; }
+    .avatar { flex: 0 0 31px; width: 31px; height: 31px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; background: #ece9ff; color: var(--brand); }
+    .msg.user .avatar { background: var(--brand); color: #fff; }
+    .bubble-wrap { min-width: 0; max-width: min(720px, 78%); display: flex; flex-direction: column; }
+    .msg.user .bubble-wrap { align-items: flex-end; }
+    .bubble { max-width: 100%; background: var(--assistant); border-radius: 4px 14px 14px 14px; padding: 11px 14px; font-size: 14px; line-height: 1.75; white-space: pre-wrap; word-break: break-word; }
+    .msg.user .bubble { background: var(--user); color: #fff; border-radius: 14px 4px 14px 14px; }
+    .meta { color: #9aa3b7; font-size: 10px; margin-top: 5px; }
+    .msg.user .meta { text-align: right; }
+    .memory-refs { margin-top: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+    .memory-ref { border: 1px solid #ded9ff; background: #f8f6ff; color: #5b4bff; padding: 2px 7px; border-radius: 999px; font-size: 10px; }
+    .composer-wrap { flex-shrink: 0; padding: 0 max(24px, 7vw) 18px; }
+    .composer { max-width: 860px; margin: 0 auto; border: 1px solid #dfe4ef; border-radius: 15px; background: #fff; padding: 10px; display: flex; gap: 10px; align-items: flex-end; box-shadow: 0 8px 25px rgba(34,48,80,.06); }
+    .composer:focus-within { border-color: #b9b1ff; box-shadow: 0 0 0 3px #f0efff; }
+    #input { flex: 1; resize: none; border: 0; outline: 0; max-height: 150px; min-height: 34px; padding: 6px 5px; line-height: 1.5; background: transparent; color: var(--ink); }
+    .send { background: var(--brand); color: #fff; width: 38px; height: 38px; border-radius: 11px; font-size: 18px; display: grid; place-items: center; }
+    .send:disabled { opacity: .4; cursor: not-allowed; }
+    .hint { max-width: 860px; margin: 8px auto 0; color: #9aa3b7; font-size: 10px; text-align: center; }
+    .memory-panel { border-left: 1px solid var(--line); background: #fbfcff; overflow-y: auto; padding: 22px 17px; }
+    .panel-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .panel-title { font-weight: 700; font-size: 14px; }
+    .panel-tabs { display: flex; gap: 2px; padding: 2px; background: #eef1f8; border-radius: 8px; margin-left: auto; }
+    .panel-tab { color: #77819a; background: transparent; border-radius: 6px; padding: 4px 7px; font-size: 11px; }
+    .panel-tab.active { color: var(--brand); background: #fff; box-shadow: 0 1px 3px rgba(36, 41, 70, .08); }
+    .panel-sub { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 4px 0 15px; }
+    .short-toggle { display: flex; align-items: center; gap: 6px; color: #5b647b; font-size: 11px; padding: 8px 9px; background: #f4f6ff; border-radius: 8px; margin-bottom: 12px; }
+    .short-toggle input { accent-color: var(--brand); }
+    .short-item { background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 8px 9px; margin-bottom: 6px; }
+    .short-item-head { display: flex; justify-content: space-between; color: #9aa3b7; font-size: 10px; margin-bottom: 4px; }
+    .short-item-text { color: #3d465b; font-size: 11px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .memory-search { display: flex; gap: 5px; margin-bottom: 13px; }
+    .memory-search input { min-width: 0; flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12px; outline: none; background: #fff; }
+    .memory-search input:focus { border-color: #b9b1ff; }
+    .memory-search button { background: #eeeaff; color: var(--brand); border-radius: 8px; padding: 0 9px; font-size: 12px; }
+    .memory-card { background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 10px 11px; margin-bottom: 8px; }
+    .memory-card:hover { border-color: #d8d2ff; }
+    .memory-text { font-size: 12px; line-height: 1.65; color: #3d465b; word-break: break-word; }
+    .memory-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; color: #9aa3b7; font-size: 10px; }
+    .importance { color: var(--green); }
+    .memory-del { background: transparent; color: #b7bfd1; font-size: 11px; padding: 0; }
+    .memory-del:hover { color: var(--red); }
+    .memory-empty { border: 1px dashed #dfe4ef; border-radius: 11px; color: #9aa3b7; padding: 18px 12px; text-align: center; font-size: 11px; line-height: 1.7; }
+    .toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); background: #20263a; color: #fff; padding: 9px 14px; border-radius: 9px; font-size: 12px; opacity: 0; pointer-events: none; transition: .2s; z-index: 20; max-width: 80vw; }
+    .toast.show { opacity: 1; }
+    .typing { display: inline-flex; gap: 4px; padding: 5px 0; }
+    .typing i { width: 5px; height: 5px; border-radius: 50%; background: #8e94a9; animation: blink 1.1s infinite; }
+    .typing i:nth-child(2) { animation-delay: .15s; }
+    .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes blink { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
+    @media (max-width: 980px) { .shell { grid-template-columns: 210px minmax(0, 1fr); } .memory-panel { position: fixed; right: 0; top: 0; height: 100vh; width: 300px; transform: translateX(100%); transition: .2s; z-index: 10; box-shadow: -10px 0 30px rgba(0,0,0,.08); } .memory-panel.open { transform: none; } }
+    @media (max-width: 660px) { .shell { grid-template-columns: 1fr; } .sidebar { display: none; } .chat { padding: 20px 14px; } .composer-wrap { padding: 0 14px 12px; } .header-actions { display: flex; } .memory-panel { width: min(88vw, 320px); } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">◈</div>
+        <div><div class="brand-name">悟空记忆</div><div class="brand-sub">LOCAL MEMORY LAB</div></div>
+      </div>
+      <button class="new-btn" id="newSession">＋ 新对话</button>
+      <div class="section-label">会话 / 短期记忆</div>
+      <div class="session-list" id="sessionList"></div>
+      <div class="sidebar-footer"><span id="statsText">加载中…</span><button class="footer-btn" id="refreshAll">刷新</button></div>
+    </aside>
+
+    <main class="main">
+      <header class="chat-header">
+        <div>
+          <div class="chat-title" id="chatTitle">新对话</div>
+          <div class="chat-sub"><span class="pill">本地 BGE 语义记忆</span><span id="sessionInfo">短期记忆按最近 10 条消息注入</span></div>
+        </div>
+        <div class="header-actions">
+          <button class="ghost" id="toggleMemory">记忆面板</button>
+        </div>
+      </header>
+
+      <section class="chat" id="chat"></section>
+
+      <div class="composer-wrap">
+        <form class="composer" id="composer">
+          <textarea id="input" rows="1" placeholder="说点什么，我会记住值得长期记住的信息…"></textarea>
+          <button class="send" id="send" type="submit" title="发送">↑</button>
+        </form>
+        <div class="hint">Enter 发送 · Shift+Enter 换行 · 长期记忆会自动抽取并保存在本机</div>
+      </div>
+    </main>
+
+    <aside class="memory-panel" id="memoryPanel">
+      <div class="panel-head">
+        <div class="panel-title" id="memoryPanelTitle">长期记忆</div>
+        <div class="panel-tabs">
+          <button class="panel-tab" id="tabShort" type="button">短期</button>
+          <button class="panel-tab active" id="tabLong" type="button">长期</button>
+        </div>
+        <span class="pill" id="memoryCount">0 条</span>
+      </div>
+      <div id="shortTermWrap" style="display:none">
+        <div class="panel-sub">当前会话最近 10 条消息，就是本轮实际注入的短期上下文。</div>
+        <label class="short-toggle"><input type="checkbox" id="shortOnly" /> 仅用短期记忆（关闭长期召回）</label>
+        <div id="shortTermList"></div>
+      </div>
+      <div id="longTermWrap">
+        <div class="panel-sub">跨会话保留的稳定事实与偏好。检索使用本地 BGE 向量，不调用外部向量库。</div>
+        <div class="memory-search"><input id="memorySearch" placeholder="语义搜索记忆" /><button id="searchMemory">搜索</button></div>
+        <div id="memoryList"></div>
+      </div>
+    </aside>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      userId: "local",
+      sessionId: null,
+      messages: [],
+      sessions: [],
+      memories: [],
+      memoryQuery: "",
+      memoryTab: "long",
+      useLongTerm: true,
+      lastUsed: [],
+      busy: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const chat = $("chat");
+    const input = $("input");
+    const sendBtn = $("send");
+    let toastTimer = null;
+
+    function toast(message) {
+      const el = $("toast");
+      el.textContent = message;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+        ...options,
+      });
+      let data = null;
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) {
+        const detail = data && data.detail ? data.detail : response.statusText;
+        throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+      }
+      return data;
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function formatTime(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+
+    function renderSessions() {
+      const list = $("sessionList");
+      list.innerHTML = "";
+      if (!state.sessions.length) {
+        list.appendChild(el("div", "memory-empty", "还没有会话"));
+        return;
+      }
+      state.sessions.forEach((session) => {
+        const row = el("div", "session-row");
+        const button = el("button", "session" + (session.id === state.sessionId ? " active" : ""));
+        button.type = "button";
+        button.appendChild(el("div", "session-title", session.title || "未命名"));
+        button.appendChild(el("div", "session-meta", `${session.message_count || 0} 条消息 · ${formatTime(session.updated_at)}`));
+        button.addEventListener("click", () => loadSession(session.id));
+
+        const remove = el("button", "session-del", "×");
+        remove.type = "button";
+        remove.title = "删除会话";
+        remove.addEventListener("click", (event) => {
+          event.stopPropagation();
+          deleteSession(session.id);
+        });
+        row.appendChild(button);
+        row.appendChild(remove);
+        list.appendChild(row);
+      });
+    }
+
+    async function deleteSession(sessionId) {
+      if (state.busy) return;
+      if (!confirm("删除这个会话及其全部消息？长期记忆会保留。")) return;
+      try {
+        await api(`/api/sessions/${encodeURIComponent(sessionId)}?user_id=${encodeURIComponent(state.userId)}`, { method: "DELETE" });
+        if (state.sessionId === sessionId) newSession();
+        await Promise.all([loadSessions(), loadStats()]);
+        toast("会话已删除");
+      } catch (error) { toast(error.message); }
+    }
+
+    function renderMessages() {
+      chat.innerHTML = "";
+      if (!state.messages.length) {
+        const empty = el("div", "empty");
+        const card = el("div", "empty-card");
+        card.appendChild(el("div", "empty-icon", "◈"));
+        card.appendChild(el("h2", "", "一个有记忆的本地助手"));
+        card.appendChild(el("p", "", "短期记忆保存当前会话上下文；长期记忆会把稳定事实向量化后写入本机 SQLite，并在之后的对话中自动取回。"));
+        empty.appendChild(card);
+        chat.appendChild(empty);
+        return;
+      }
+      state.messages.forEach((message, index) => {
+        const row = el("div", "msg " + message.role);
+        row.appendChild(el("div", "avatar", message.role === "user" ? "你" : "◈"));
+        const box = el("div", "bubble-wrap");
+        box.appendChild(el("div", "bubble", message.content));
+        if (message.role === "assistant" && index === state.messages.length - 1 && state.lastUsed.length) {
+          const refs = el("div", "memory-refs");
+          state.lastUsed.forEach((m) => refs.appendChild(el("span", "memory-ref", `记忆 ${Math.round((m.score || 0) * 100)}% · ${m.content.slice(0, 18)}`)));
+          box.appendChild(refs);
+        }
+        box.appendChild(el("div", "meta", formatTime(message.created_at)));
+        row.appendChild(box);
+        chat.appendChild(row);
+      });
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function renderShortTerm() {
+      const list = $("shortTermList");
+      list.innerHTML = "";
+      const messages = state.messages.slice(-10);
+      if (state.memoryTab === "short") {
+        $("memoryCount").textContent = `${messages.length}/10 条`;
+      }
+      if (!messages.length) {
+        list.appendChild(el("div", "memory-empty", "新对话还没有消息。发送内容后，这里会显示实际注入的短期窗口。"));
+        return;
+      }
+      messages.forEach((message, index) => {
+        const card = el("div", "short-item");
+        const head = el("div", "short-item-head");
+        head.appendChild(el("span", "", message.role === "user" ? `你 · #${index + 1}` : `助手 · #${index + 1}`));
+        head.appendChild(el("span", "", formatTime(message.created_at)));
+        card.appendChild(head);
+        card.appendChild(el("div", "short-item-text", message.content));
+        list.appendChild(card);
+      });
+    }
+
+    function switchMemoryTab(tab) {
+      state.memoryTab = tab === "short" ? "short" : "long";
+      $("tabShort").classList.toggle("active", state.memoryTab === "short");
+      $("tabLong").classList.toggle("active", state.memoryTab === "long");
+      $("shortTermWrap").style.display = state.memoryTab === "short" ? "block" : "none";
+      $("longTermWrap").style.display = state.memoryTab === "long" ? "block" : "none";
+      $("memoryPanelTitle").textContent = state.memoryTab === "short" ? "短期记忆" : "长期记忆";
+      if (state.memoryTab === "short") renderShortTerm();
+      else renderMemories();
+    }
+
+    function renderMemories() {
+      const list = $("memoryList");
+      list.innerHTML = "";
+      const query = state.memoryQuery ? `“${state.memoryQuery}”` : "";
+      if (state.memoryTab === "long") {
+        $("memoryCount").textContent = state.memoryQuery ? `搜索 ${state.memories.length} 条` : `${state.memories.length} 条`;
+      }
+      if (!state.memories.length) {
+        const message = state.memoryQuery
+          ? `没有匹配 ${query} 的长期记忆。`
+          : "还没有长期记忆。多聊几轮，稳定的偏好和事实会自动出现在这里。";
+        list.appendChild(el("div", "memory-empty", message));
+        return;
+      }
+      state.memories.forEach((memory) => {
+        const card = el("div", "memory-card");
+        card.appendChild(el("div", "memory-text", memory.content));
+        const foot = el("div", "memory-foot");
+        foot.appendChild(el("span", "importance", `重要度 ${Number(memory.importance || 0).toFixed(2)}`));
+        const del = el("button", "memory-del", "删除");
+        del.type = "button";
+        del.addEventListener("click", async () => {
+          if (!confirm("删除这条长期记忆？")) return;
+          try {
+            await api(`/api/memories/${encodeURIComponent(memory.id)}?user_id=${encodeURIComponent(state.userId)}`, { method: "DELETE" });
+            await loadMemories();
+            await loadStats();
+          } catch (error) { toast(error.message); }
+        });
+        foot.appendChild(del);
+        card.appendChild(foot);
+        list.appendChild(card);
+      });
+    }
+
+    async function loadStats() {
+      try {
+        const stats = await api(`/api/stats?user_id=${encodeURIComponent(state.userId)}`);
+        $("statsText").textContent = `${stats.sessions} 会话 · ${stats.memories} 记忆`;
+      } catch (_) {}
+    }
+
+    async function loadSessions() {
+      try {
+        state.sessions = await api(`/api/sessions?user_id=${encodeURIComponent(state.userId)}`);
+        renderSessions();
+      } catch (error) { toast(error.message); }
+    }
+
+    async function loadMemories() {
+      try {
+        const query = state.memoryQuery ? `&q=${encodeURIComponent(state.memoryQuery)}` : "";
+        state.memories = await api(`/api/memories?user_id=${encodeURIComponent(state.userId)}${query}`);
+        renderMemories();
+      } catch (error) { toast(error.message); }
+    }
+
+    async function loadSession(sessionId) {
+      if (state.busy) return;
+      try {
+        const data = await api(`/api/sessions/${encodeURIComponent(sessionId)}?user_id=${encodeURIComponent(state.userId)}`);
+        state.sessionId = sessionId;
+        state.messages = data.messages;
+        state.lastUsed = [];
+        $("chatTitle").textContent = data.session.title || "会话";
+        $("sessionInfo").textContent = `${data.messages.length} 条消息 · 短期窗口 ${Math.min(data.messages.length, 10)} 条`;
+        renderSessions();
+        renderMessages();
+        renderShortTerm();
+      } catch (error) { toast(error.message); }
+    }
+
+    function newSession() {
+      if (state.busy) return;
+      state.sessionId = null;
+      state.messages = [];
+      state.lastUsed = [];
+      $("chatTitle").textContent = "新对话";
+      $("sessionInfo").textContent = "短期记忆按最近 10 条消息注入";
+      renderSessions();
+      renderMessages();
+      renderShortTerm();
+      input.focus();
+    }
+
+    function appendMessage(role, content) {
+      state.messages.push({ role, content, created_at: new Date().toISOString() });
+      renderMessages();
+      renderShortTerm();
+    }
+
+    async function sendMessage(event) {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text || state.busy) return;
+      state.busy = true;
+      sendBtn.disabled = true;
+      input.value = "";
+      input.style.height = "34px";
+      state.lastUsed = [];
+      appendMessage("user", text);
+
+      const typing = el("div", "msg assistant");
+      typing.appendChild(el("div", "avatar", "◈"));
+      const typingBox = el("div", "bubble-wrap");
+      const bubble = el("div", "bubble");
+      const dots = el("span", "typing");
+      dots.innerHTML = "<i></i><i></i><i></i>";
+      bubble.appendChild(dots);
+      typingBox.appendChild(bubble);
+      typing.appendChild(typingBox);
+      chat.appendChild(typing);
+      chat.scrollTop = chat.scrollHeight;
+
+      try {
+        const data = await api("/api/chat", {
+          method: "POST",
+          body: JSON.stringify({ message: text, session_id: state.sessionId, user_id: state.userId, use_long_term: state.useLongTerm }),
+        });
+        typing.remove();
+        state.sessionId = data.session_id;
+        state.lastUsed = data.used_memories || [];
+        appendMessage("assistant", data.answer);
+        $("chatTitle").textContent = data.session_title || "会话";
+        $("sessionInfo").textContent = `短期窗口 ${data.short_term_messages} 条 · 长期命中 ${state.lastUsed.length} 条`;
+        await loadSessions();
+        await loadStats();
+        setTimeout(loadMemories, 1200);
+      } catch (error) {
+        typing.remove();
+        appendMessage("assistant", `请求失败：${error.message}`);
+        toast(error.message);
+      } finally {
+        state.busy = false;
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    async function searchMemories() {
+      const q = $("memorySearch").value.trim();
+      state.memoryQuery = q;
+      if (!q) { await loadMemories(); return; }
+      try {
+        state.memories = await api(`/api/memories?user_id=${encodeURIComponent(state.userId)}&q=${encodeURIComponent(q)}`);
+        renderMemories();
+      } catch (error) { toast(error.message); }
+    }
+
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = Math.min(input.scrollHeight, 150) + "px";
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        $("composer").requestSubmit();
+      }
+    });
+    $("composer").addEventListener("submit", sendMessage);
+    $("newSession").addEventListener("click", newSession);
+    $("refreshAll").addEventListener("click", async () => { await Promise.all([loadSessions(), loadMemories(), loadStats()]); });
+    $("toggleMemory").addEventListener("click", () => $("memoryPanel").classList.toggle("open"));
+    $("searchMemory").addEventListener("click", searchMemories);
+    $("memorySearch").addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); searchMemories(); } });
+    $("tabShort").addEventListener("click", () => switchMemoryTab("short"));
+    $("tabLong").addEventListener("click", () => switchMemoryTab("long"));
+    $("shortOnly").addEventListener("change", (event) => {
+      state.useLongTerm = !event.target.checked;
+      toast(state.useLongTerm ? "已恢复长期记忆召回" : "已关闭长期记忆，仅使用短期窗口");
+    });
+
+    newSession();
+    switchMemoryTab("long");
+    Promise.all([loadSessions(), loadMemories(), loadStats()]).catch(() => {});
+  </script>
+</body>
+</html>

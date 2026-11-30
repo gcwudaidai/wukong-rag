@@ -6,11 +6,11 @@
  * - 同时把用户信息存一份在 localStorage，用来在刷新后恢复登录态、给顶栏显示名字；
  * - 真实模式下对应 POST /api/auth/login、GET /api/auth/me、POST /api/auth/logout。
  */
-import http, { setToken, TOKEN_STORAGE_KEY } from './http'
+import http, { setToken, TOKEN_STORAGE_KEY, USER_STORAGE_KEY } from './http'
 
 export const AUTH_ENDPOINT = '/auth'
-/** 用户信息缓存的 localStorage 键名（token 由 http.ts 管） */
-export const USER_STORAGE_KEY = 'rag_user'
+/** 用户信息缓存的 localStorage 键名（与 http.ts 的 clearAuthStorage 共用同一个键） */
+export { USER_STORAGE_KEY }
 
 export interface LoginPayload {
   username: string

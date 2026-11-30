@@ -373,7 +373,7 @@ def main() -> int:
         timeout=180,
     )
     check("RAGAS-03", "ragas", proc.returncode == 0, (proc.stdout or proc.stderr).strip().splitlines()[-1])
-    check("RAGAS-04", "ragas", (ROOT / "docs/quality_closure_report.md").exists(), "quality report exists")
+    check("RAGAS-04", "ragas", (ROOT / "quality/README.md").exists(), "quality README exists")
 
     # ---------- 5/7. orchestration + routing ----------
     status, q, _ = api(

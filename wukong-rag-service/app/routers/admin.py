@@ -185,6 +185,15 @@ def update_user(
         "department_id": department_id,
         "department_name": resolve_department_name(department_id),
     }
+    acl_changed = (
+        roles != current_roles
+        or clearance != current_clearance
+        or department_id != current_department
+    )
+    if acl_changed:
+        # 让该用户已签发的 access token 在下次请求时失效；
+        # 刷新令牌仍然有效，可换取带新权限的 access token。
+        update["acl_version"] = int(target.get("acl_version", 1) or 1) + 1
     get_users().update_one({"_id": target["_id"]}, {"$set": update})
     return _to_admin_user({**target, **update})
 

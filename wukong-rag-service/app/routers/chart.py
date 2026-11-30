@@ -139,8 +139,9 @@ def _live(
     started_ms: float = 0.0,
 ) -> Iterator[str]:
     """未命中：后台线程跑图，主线程按队列顺序推送；答案在生成线程内落库。"""
+    #建一个 queue.Queue() 队列，当传声筒用。
     events: queue.Queue[tuple[str, Any]] = queue.Queue()
-
+    #模型每吐一个字，就往队列里塞 ("delta", 文字)
     def on_delta(text: str) -> None:
         if text:
             events.put(("delta", text))
@@ -290,16 +291,19 @@ def chart(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="会话不存在")
 
     session_id = session["id"]
+    #  问题先添加到数据库中
     chat_sessions.add_message(session_id, user_id, "user", question)
 
     trace_id = str(getattr(request.state, "trace_id", "") or "")
     started_ms = time.monotonic()
+    #权限范围
     semantic_scope = semantic_cache.permission_scope(
         department_id=department,
         knowledge_base_id=knowledge_base_id,
         roles=list(user.get("roles") or []),
         clearance=str(user.get("clearance") or ""),
     )
+    #问题+部门+角色+密级 拼成缓存 key
     cache_key = build_chart_cache_key(
         question,
         department,
@@ -308,15 +312,19 @@ def chart(
         clearance=str(user.get("clearance") or ""),
     )
     cached = cache_get(cache_key)
+    #记录这次命中了哪一层缓存，默认先假设是 L1 精确缓存（问题原文完全一致）。
     cache_type = "l1_exact"
+    #语义相似度，只有走语义命中时才有值，否则是 None。这两个值后面会写进埋点和 SSE 响应头。
     semantic_similarity: float | None = None
-    if not (cached and cached.get("answer")):
+    if not (cached and cached.get("answer")): #只有精确缓存没命中，才继续查语义缓存
         with tracing.span("semantic_cache", scope=semantic_scope[:12]):
+            # 把问题转成向量
             semantic_hit = semantic_cache.lookup(question, semantic_scope)
         if semantic_hit:
             cached = semantic_hit.get("value")
-            cache_type = "l1_semantic"
+            cache_type = "l1_semantic"#L1 语义缓存
             semantic_similarity = float(semantic_hit.get("similarity") or 0.0)
+    #命中缓存
     if cached and cached.get("answer"):
         assistant = chat_sessions.add_message(
             session_id,
@@ -353,7 +361,7 @@ def chart(
             media_type="text/event-stream",
             headers={**SSE_HEADERS, "X-Cache-Layer": cache_type},
         )
-
+    #既没有 精确  有没有  语义缓存
     return StreamingResponse(
         _live(
             question=question,

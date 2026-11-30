@@ -48,16 +48,24 @@ def create_access_token(
     dept_id: str | None = None,
     roles: list[str] | None = None,
     clearance: str | None = None,
+    acl_version: int = 1,
 ) -> str:
-    """签发 JWT，身份 claims 是后续授权与 ACL 的唯一权威来源。"""
+    """签发访问 JWT。
+
+    claims 只承担身份提示与 ACL 版本校验；真正的权限由鉴权层读取
+    MongoDB 当前用户后计算。``acl_version`` 用于让权限变更后的旧 token
+    立即失效。
+    """
     now = datetime.now(timezone.utc)
     payload = {
-        "sub": user_id,#令牌属于谁（用户 ID）
-        "dept_id": dept_id,#部门 ID（数据权限边界）
-        "roles": list(roles or []),#角色列表（能干什么管理操作）
-        "clearance": clearance,#密级/保密等级（能看多机密的数据）
-        "iat": now,#签发时间
-        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),#过期时间
+        "sub": user_id,  # 令牌属于谁（用户 ID）
+        "dept_id": dept_id,  # 部门 ID（数据权限边界）
+        "roles": list(roles or []),  # 角色列表（签发时的快照）
+        "clearance": clearance,  # 密级（签发时的快照）
+        "ver": int(acl_version),  # 用户 ACL 版本
+        "typ": "access",  # 防止刷新令牌等其它令牌被当作 access token
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
 

@@ -5,10 +5,7 @@
 > 这是可提交到 Git 的公开版 README；密码、密钥、Token 等敏感值统一用 `******` 代替。
 > 实际值请以本地 `.env` 为准（`.env` 不提交），字段模板见 `.env.example`。
 
-> 本轮安全改造记录、验收结果与本地从零运行/重置流程，见 [docs/安全改造与本地运行指南.md](docs/安全改造与本地运行指南.md)。
-> 各安全能力在代码中的具体落点，见 [docs/安全能力实现说明.md](docs/安全能力实现说明.md)。
-> 客服本地三级意图路由（L1 规则 / L2 Qwen2.5-0.5B / L3 三档兜底）的实现与实测报告，见 [docs/intent_routing_report.md](docs/intent_routing_report.md)。
-> Ragas + 500 条合成标注 + 本地质量门禁的试点报告，见 [docs/quality_closure_report.md](docs/quality_closure_report.md)；运行方式见 [quality/README.md](quality/README.md)，文件与调用链说明见 [docs/ragas_quality_pipeline.md](docs/ragas_quality_pipeline.md)。
+> Ragas 质量闭环的运行方式、数据集与已知限制见 [quality/README.md](quality/README.md)。
 
 ## 目录结构
 
@@ -105,18 +102,6 @@ wukong-rag-service/
 │       ├── eval.py          # 评测集/用例/运行报告模型
 │       ├── legal.py         # 法务合同/风险/补丁/导出模型
 │       └── admin.py         # 管理员用户列表/角色/密级/部门模型
-├── docs/
-│   ├── 安全改造与本地运行指南.md  # 安全模型、从零启动、重置、验收
-│   ├── 安全能力实现说明.md        # JWT/ACL/密级/溯源的代码落点
-│   ├── intent_routing_report.md   # 本地三级意图路由实现与实测报告
-│   ├── quality_closure_report.md  # Ragas/合成评测集/质量门禁试点报告
-│   ├── ragas_quality_pipeline.md  # Ragas 闭环文件与调用链说明
-│   ├── 三级缓存与可观测.md         # L1/L2/L3 边界、traceId、看板与告警
-│   ├── 混合检索与增量索引.md       # Milvus+ES+RRF+BGE+Queue 链路
-│   ├── LLM路由与三层降级.md        # 分级用模、降级标签、token 成本与 SLA 口径
-│   ├── 八模块前后端联调测试方案.md  # 8 模块测试用例与执行方法
-│   ├── 八模块前后端联调测试报告.md  # 38 项实测结果与已知缺口
-│   └── 演示数据说明.md             # 演示账号/知识库/工单/法务/评测/会话
 ├── quality/                       # 隔离的 Ragas 质量闭环（不污染生产存储）
 │   ├── README.md                  # 构建数据集/运行/门禁说明与已知限制
 │   ├── env.py                     # 强制 quality 存储命名空间
@@ -354,7 +339,8 @@ Content-Type: application/json
 - 可选字段：`display_name`（默认同用户名）、`department_id`。
 - 注册时后端按 `department_id` 解析并保存 `department_name`；当前支持 `dept_wukong`（悟空 RAG 工作台）、`dept_cs`（客户成功部）、`dept_legal`（法务部）、`dept_ops`（运维部），未知 ID 时 `departmentName` 为 `null`。
 - 自助注册不能选择 `dept_legal`（会获得法务角色）；该部门账号需管理员创建。
-- JWT 中带 `roles` 和 `clearance`，响应 `user` 同时返回这两项。
+- JWT 中带 `roles`、`clearance` 和 `ver`（ACL 版本）；响应同时返回 `refresh_token`，用于无感续签。
+- 当前权限以 MongoDB 用户记录为准；JWT 里的角色/密级只是签发时的快照，管理员改权限后旧 access token 会因 `ver` 不一致失效。
 
 成功 `201`：
 
@@ -362,6 +348,9 @@ Content-Type: application/json
 {
   "token": "eyJhbGciOiJIUzI1NiIs...",
   "token_type": "bearer",
+  "refresh_token": "随机不透明字符串",
+  "expires_in": 86400,
+  "refresh_expires_in": 604800,
   "user": {
     "id": "usr_f2296f92dd7c",
     "username": "test_user",
@@ -370,8 +359,8 @@ Content-Type: application/json
     "departmentId": "dept_wukong",
     "departmentName": "悟空 RAG 工作台",
     "roles": ["user"],
-    "clearance": "internal",
-    "clearanceName": "内部"
+    "clearance": "public",
+    "clearanceName": "公开"
   }
 }
 ```
@@ -389,6 +378,20 @@ Content-Type: application/json
 
 成功 `200`，响应结构同注册；用户名或密码错误返回 `401`：`{"detail": "用户名或密码错误"}`。
 
+### 刷新访问令牌
+
+```http
+POST /api/auth/refresh
+Content-Type: application/json
+
+{ "refresh_token": "<登录时返回的 refresh_token>" }
+```
+
+- 成功 `200` 返回与登录相同的结构（新 `token` + 新 `refresh_token`）；
+- 刷新令牌**一次性轮换**：旧刷新令牌立即失效，复用返回 `401`；
+- 刷新时会重新读取 MongoDB 当前角色/密级，因此管理员改权限后可拿到新权限；
+- 刷新令牌存 MongoDB `refresh_tokens` 集合，只存 SHA-256 哈希，7 天过期。
+
 ### 当前用户
 
 ```http
@@ -398,15 +401,18 @@ Authorization: Bearer <token>
 token: <token>
 ```
 
-成功 `200` 返回用户信息；未携带或令牌无效返回 `401`。
+成功 `200` 返回当前权限（从 MongoDB 读取，不是 token 快照）；未携带、令牌无效、过期、或 `ver` 与用户当前 `acl_version` 不一致返回 `401`。
 
 ### 退出登录
 
 ```http
 POST /api/auth/logout
+Content-Type: application/json
+
+{ "refresh_token": "<refresh_token>" }
 ```
 
-返回 `200`：`{"ok": true}`。JWT 为无状态令牌，服务端不维护会话，退出只需前端清除本地 token。
+返回 `200`：`{"ok": true}`，并撤销该刷新令牌。`refresh_token` 为可选字段，兼容旧前端只清本地 token 的调用。access token 仍按自身 `exp` 过期，不做服务端黑名单。
 
 ## 管理员用户管理
 
@@ -435,12 +441,13 @@ PATCH /api/admin/users/{user_id}
 - 角色和密级是**分别设置**的：角色可多选，密级单选；角色决定管理能力，密级决定能看哪一层文档。`clearance` 是文件可见性的唯一用户侧上限；
 - MongoDB `users` 同时保存 `role`、`roles`、`clearance`、`clearance_name`，便于直接查看；
 - 管理员可以修改自己的角色/密级/部门，但系统至少保留一个管理员；
-- 管理员接口会立即读取 MongoDB 最新角色；但检索、文件等业务接口仍以 JWT 中的身份快照为准，所以修改后需要用户重新登录才能让数据权限完全生效。
+- 管理员修改角色/密级/部门时会让该用户的 `acl_version` 递增；旧 access token 下次请求即 `401`，刷新令牌仍可换取带新权限的 access token，无需等待原 token 自然过期。
 
 ## 安全模型（JWT / ACL / 密级）
 
-- JWT claims：`sub`、`dept_id`、`roles`、`clearance`，保留 `iat/exp`。校验失败、过期、篡改、缺少 `sub` 一律 `401`。
-- 身份以 JWT 为准：后端不信任请求体里的 `department_id`；`/api/chart` 只使用当前登录用户的部门（用户没有部门时 422）。
+- JWT claims：`sub`、`dept_id`、`roles`、`clearance`、`ver`、`typ`，保留 `iat/exp`。校验失败、过期、篡改、缺少 `sub`、`typ` 非 `access` 一律 `401`。
+- 身份以 MongoDB 当前用户为准：JWT 只证明登录身份并携带 `acl_version`；`roles/clearance/department_id` 每次请求从 Mongo 读取，不信任请求体，也不使用 token 里的旧快照。`/api/chart` 只使用当前登录用户的部门（用户没有部门时 422）。
+- 管理员改权限时 `acl_version` 递增；旧 access token 因版本不一致返回 `401`，可调用 `/api/auth/refresh` 用刷新令牌换取新 access token。
 - 角色：`admin`、`legal`、`hr`、`user`。角色不再作为文档的第二道门；`admin` 拥有用户管理能力，但只有 `dept_wukong` 的 admin 可以跨部门，其他部门 admin 仍只能访问本部门。
 - 密级从低到高：`public < internal < confidential < regulation`（当前没有单独的“绝密”级别，`regulation` 是最高级）。
 - 密级分类含义：
@@ -459,6 +466,8 @@ PATCH /api/admin/users/{user_id}
 - `acl_roles`（`["all"]`）是历史字段，数据库中保留用于兼容旧文档和旧索引，但**不再参与可见性判断**。
 - `confidential` 文档在上传时必须选择归属部门，且与目标知识库部门一致；服务端会校验，前端也会提前提示。
 - 自助注册默认 `roles=["user"]`、`clearance="public"`、中文 `role="普通用户"`；注册不能选 `dept_legal`。管理员可在 `/admin/users` 调整。
+- 用户记录中的 `clearance` 缺失或不是四个合法 ID 时，登录/刷新会按最低权限 `public` 处理，写回 MongoDB，并记录审计事件 `auth.clearance_invalid`（保留原值）；不会因 admin/legal 角色自动升到 `regulation`。
+- 文件 `security_level` 缺失/非法时也按 `public` 处理；但文件仍受部门边界约束，`public` 只表示同部门内不再按密级拦截，不代表跨部门可见。低于 `public` 的未知密级不会被提升为 `regulation`。
 - 上传时可显式指定密级（前端已提供下拉）；不传时服务端按扩展名/文件名/部门自动分类。`xlsx/xls`、合同/简历/薪酬/财务/个人信息等为 `confidential`，法规/条例/合规/监管等为 `regulation`，其余为 `internal`。
 - PostgreSQL `documents/chunks` 与 Milvus 集合均保存 `security_level`、`acl_roles`；稠密与 BM25 两路使用同一套「部门 + 密级」过滤规则。
 - 引用统一返回 `source`、`page`、`security_level`，用于页面溯源。
@@ -633,8 +642,9 @@ RAG_CONTEXT_MAX_TOKENS=6000
 DLLM_COST_PER_1K=0
 QLLM_COST_PER_1K=0
 
-# JWT
+# JWT / refresh token
 ACCESS_TOKEN_EXPIRE_MINUTES=1440
+REFRESH_TOKEN_EXPIRE_DAYS=7
 ```
 
 - 未配置 API Key 时不会发起网络请求，`generate` 返回基于命中片段的抽取式降级答案，`fallback=true`；
@@ -762,7 +772,7 @@ data: [DONE]
 ## 说明
 
 - 密码使用 PBKDF2-HMAC-SHA256 加盐哈希后存入 MongoDB，不保存明文。
-- JWT 有效期由 `ACCESS_TOKEN_EXPIRE_MINUTES` 控制（当前配置为 1440 分钟，即 24 小时）。
+- access token 有效期由 `ACCESS_TOKEN_EXPIRE_MINUTES` 控制（当前 1440 分钟，即 24 小时）；refresh token 有效期由 `REFRESH_TOKEN_EXPIRE_DAYS` 控制（当前 7 天），存 MongoDB `refresh_tokens` 哈希，轮换后旧令牌立即失效。
 - 用户数据存放在 MongoDB 的 `wukong_rag.users` 集合；启动时自动创建唯一索引 `uniq_username_lower`。
 - 原 SQLite 文件 `data/wukong.db` 仅作历史备份，服务不再读写。
 - 配置全部来自 `.env`，字段说明见 `.env.example`；`app/core/config.py` 当前要求所有配置项必须提供，不再写死地址、账号、密码或 API Key。

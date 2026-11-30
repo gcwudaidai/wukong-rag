@@ -78,6 +78,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '问答评测' },
       },
       {
+        path: 'intent',
+        name: 'intent',
+        component: () => import('@/views/IntentView.vue'),
+        meta: { title: '意图路由' },
+      },
+      {
         path: 'audit',
         name: 'audit',
         component: () => import('@/views/AuditView.vue'),

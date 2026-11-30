@@ -4,10 +4,39 @@ import { ElMessage } from 'element-plus'
 
 /** 本地存放业务 token 的 localStorage 键名 */
 export const TOKEN_STORAGE_KEY = 'rag_token'
+/** 本地缓存当前登录用户的键名（与 auth.ts 的 clearSession 保持一致） */
+export const USER_STORAGE_KEY = 'rag_user'
 /** 三级兜底的开发态默认 token（后端需放行，否则请用 .env 覆盖） */
 export const FALLBACK_TOKEN = 'dev-token'
 /** 请求超时：2 分钟 */
 export const REQUEST_TIMEOUT = 120_000
+
+/** 401 时由应用层注册的「跳登录页」回调（main.ts 里绑定到 router） */
+let unauthorizedHandler: (() => void) | null = null
+/** 并发请求同时 401 时只处理一次 */
+let unauthorizedHandledAt = 0
+const UNAUTHORIZED_THROTTLE = 1500
+
+/** 注册登录态失效处理（传 null 取消）；返回取消函数 */
+export function onUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+/** 判断一个错误是不是「登录态失效」（HTTP 401） */
+export function isUnauthorized(error: unknown): boolean {
+  return (error as AxiosError | undefined)?.response?.status === 401
+}
+
+/** 清掉本地登录缓存（token + 用户），避免拿着过期 token 反复重试 */
+export function clearAuthStorage(): void {
+  try {
+    if (typeof localStorage === 'undefined') return
+    localStorage.removeItem(TOKEN_STORAGE_KEY)
+    localStorage.removeItem(USER_STORAGE_KEY)
+  } catch {
+    // 无痕模式下会抛异常，忽略
+  }
+}
 
 /** 读取 localStorage 中的 token；无痕模式 / SSR 下 localStorage 可能不可用 */
 function readStoredToken(): string {
@@ -135,8 +164,29 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 http.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error: AxiosError) => {
-    const message = extractErrorMessage(error)
+    const expired = error.response?.status === 401
+    const message = expired ? '登录已过期，请重新登录' : extractErrorMessage(error)
     ;(error as ApiError).friendlyMessage = message
+
+    if (expired) {
+      // 先清缓存再跳转：否则路由守卫会因为 localStorage 还有 token 把人挡在 /login 外
+      clearAuthStorage()
+      const now = Date.now()
+      if (now - unauthorizedHandledAt > UNAUTHORIZED_THROTTLE) {
+        unauthorizedHandledAt = now
+        try {
+          ElMessage.warning({ message, grouping: true })
+        } catch {
+          // SSR / 单测下无弹窗，忽略
+        }
+        try {
+          unauthorizedHandler?.()
+        } catch {
+          // 回调内部异常不应影响请求本身的 reject
+        }
+      }
+      return Promise.reject(error as ApiError)
+    }
 
     try {
       // grouping: 短时间内重复的同一句话只弹一次，避免并发请求刷屏

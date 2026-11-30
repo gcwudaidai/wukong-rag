@@ -5,7 +5,7 @@
  * 布局按设计稿：左侧评测集列表，右侧「评测集详情 + 运行历史」。
  * 运行历史一行 = 一次评测：时间 / 状态 / 召回命中率 / 引用有效率 / 平均耗时，点开看逐题结果。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -28,6 +28,7 @@ import {
   type EvalRun,
 } from '@/api/eval'
 import type { ApiError } from '@/api/http'
+import { isUnauthorized } from '@/api/http'
 
 defineOptions({ name: 'EvalView' })
 
@@ -79,26 +80,26 @@ async function loadDatasets(): Promise<void> {
     }
   } catch (error) {
     datasets.value = []
-    ElMessage.error(errorTextOf(error, '加载评测集失败'))
+    if (!isUnauthorized(error)) ElMessage.error(errorTextOf(error, '加载评测集失败'))
   } finally {
     loading.value = false
   }
 }
 
-async function loadRuns(): Promise<void> {
+async function loadRuns(silent = false): Promise<void> {
   if (!activeId.value) {
     runs.value = []
     return
   }
-  loadingRuns.value = true
+  if (!silent) loadingRuns.value = true
   try {
     const page = await getRuns({ datasetId: activeId.value, pageSize: 20 })
     runs.value = page.items
   } catch (error) {
     runs.value = []
-    ElMessage.error(errorTextOf(error, '加载运行历史失败'))
+    if (!silent) ElMessage.error(errorTextOf(error, '加载运行历史失败'))
   } finally {
-    loadingRuns.value = false
+    if (!silent) loadingRuns.value = false
   }
 }
 
@@ -420,6 +421,50 @@ const mergeRun = (updated: EvalRun): void => {
   if (activeRun.value?.id === updated.id) activeRun.value = updated
 }
 
+/** 运行中的评测每 2 秒自动同步一次，保证刷新页面/从历史打开时抽屉也会更新。 */
+let liveRunTimer: ReturnType<typeof setInterval> | null = null
+let liveRunBusy = false
+
+const stopLiveRunPolling = (): void => {
+  if (liveRunTimer !== null) {
+    clearInterval(liveRunTimer)
+    liveRunTimer = null
+  }
+}
+
+const ensureLiveRunPolling = (): void => {
+  if (liveRunTimer !== null) return
+  liveRunTimer = setInterval(() => {
+    void refreshLiveRuns()
+  }, 2000)
+}
+
+const refreshLiveRuns = async (): Promise<void> => {
+  if (liveRunBusy || !activeId.value) return
+  const hasLiveRun =
+    runs.value.some((item) => isLiveStatus(item.status)) ||
+    (activeRun.value ? isLiveStatus(activeRun.value.status) : false)
+  if (!hasLiveRun) {
+    stopLiveRunPolling()
+    return
+  }
+  liveRunBusy = true
+  try {
+    await loadRuns(true)
+    const current = activeRun.value
+    if (current && isLiveStatus(current.status)) {
+      const updated = await getRun(current.id).catch(() => null)
+      if (updated) mergeRun(updated)
+    }
+    const stillLive =
+      runs.value.some((item) => isLiveStatus(item.status)) ||
+      (activeRun.value ? isLiveStatus(activeRun.value.status) : false)
+    if (!stillLive) stopLiveRunPolling()
+  } finally {
+    liveRunBusy = false
+  }
+}
+
 const waitForRun = async (
   runId: string,
   onUpdate?: (run: EvalRun) => void,
@@ -500,7 +545,22 @@ const openRun = (run: EvalRun): void => {
   activeRun.value = run
   resultFilter.value = 'all'
   drawerVisible.value = true
+  if (isLiveStatus(run.status)) ensureLiveRunPolling()
 }
+
+// 页面刷新后，运行历史里可能已经有 running 记录；只要列表存在实时状态就自动刷新。
+watch(
+  () => runs.value.map((item) => `${item.id}:${item.status}`).join('|'),
+  () => {
+    const hasLive =
+      runs.value.some((item) => isLiveStatus(item.status)) ||
+      (activeRun.value ? isLiveStatus(activeRun.value.status) : false)
+    if (hasLive) ensureLiveRunPolling()
+    else stopLiveRunPolling()
+  },
+)
+
+onUnmounted(stopLiveRunPolling)
 
 const openRunById = async (runId: string): Promise<void> => {
   try {

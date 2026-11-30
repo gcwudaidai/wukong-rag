@@ -31,6 +31,7 @@ const baseNavItems: NavItem[] = [
   },
   { path: "/legal", title: "法务审查", icon: "mdi:scale-balance" },
   { path: "/eval", title: "问答评测", icon: "mdi:chart-box-outline" },
+  { path: "/intent", title: "意图路由", icon: "mdi:sitemap-outline" },
   {
     path: "/audit",
     title: "审计日志",

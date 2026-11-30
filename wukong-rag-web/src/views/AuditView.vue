@@ -16,6 +16,7 @@ import {
   type AuditPage,
 } from '@/api/audit'
 import type { ApiError } from '@/api/http'
+import { isUnauthorized } from '@/api/http'
 
 defineOptions({ name: 'AuditView' })
 
@@ -87,7 +88,7 @@ async function loadLogs(): Promise<void> {
   } catch (error) {
     logs.value = []
     total.value = 0
-    ElMessage.error(errorTextOf(error, '加载审计日志失败'))
+    if (!isUnauthorized(error)) ElMessage.error(errorTextOf(error, '加载审计日志失败'))
   } finally {
     loading.value = false
   }

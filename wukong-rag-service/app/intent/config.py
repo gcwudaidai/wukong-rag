@@ -56,21 +56,19 @@ class IntentConfig:
 
     @classmethod
     def from_env(cls) -> "IntentConfig":
-        base = cls(
-            enabled=_bool("INTENT_ENABLED", False),
-            model_path=Path(_raw("INTENT_MODEL_PATH") or str(DEFAULT_MODEL_PATH)),
-            device=(_raw("INTENT_DEVICE") or "cpu").strip() or "cpu",
-            max_input_chars=max(32, _number("INTENT_MAX_INPUT_CHARS", 512, int)),
-            high_threshold=_number("INTENT_HIGH_THRESHOLD", 0.75),
-            low_threshold=_number("INTENT_LOW_THRESHOLD", 0.45),
+        base = cls(  # 第一步：造一个基础配置对象
+            enabled=_bool("INTENT_ENABLED", False),  # 总开关，默认关闭
+            model_path=Path(_raw("INTENT_MODEL_PATH") or DEFAULT_MODEL_PATH),  # 环境变量没给就用默认本地路径
+            device=(_raw("INTENT_DEVICE") or "cpu").strip() or "cpu",  # 空白字符串也回退到 cpu
+            max_input_chars=max(32, int(_number("INTENT_MAX_INPUT_CHARS", 512))),  # 问题截断长度，下限 32
+            high_threshold=_number("INTENT_HIGH_THRESHOLD", 0.75),  # 这三个先取环境变量/默认值
+            low_threshold=_number("INTENT_LOW_THRESHOLD", 0.45),  # 后面会被校准文件覆盖
             min_margin=_number("INTENT_MIN_MARGIN", 0.05),
-            model_timeout_ms=max(1000, _number("INTENT_MODEL_TIMEOUT_MS", 30000, int)),
-            l1_min_confidence=_number("INTENT_L1_MIN_CONFIDENCE", 0.85),
-            thresholds_path=Path(
-                _raw("INTENT_THRESHOLDS_PATH") or str(DEFAULT_THRESHOLDS_PATH)
-            ),
+            model_timeout_ms=max(1000, int(_number("INTENT_MODEL_TIMEOUT_MS", 30000))),  # 超时下限 1 秒
+            l1_min_confidence=_number("INTENT_L1_MIN_CONFIDENCE", 0.85),  # L1 放行下限
+            thresholds_path=Path(_raw("INTENT_THRESHOLDS_PATH") or DEFAULT_THRESHOLDS_PATH),
         )
-        return base._with_threshold_file()
+        return base._with_threshold_file()  # 第二步：用校准文件修正阈值
 
     def _with_threshold_file(self) -> "IntentConfig":
         """校准脚本写出的阈值文件优先；环境变量仍可覆盖。"""

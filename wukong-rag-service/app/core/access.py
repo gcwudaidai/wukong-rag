@@ -1,7 +1,7 @@
 """认证、入库和检索共用的身份、角色与密级辅助函数。
 
-JWT 是部门、角色和密级的唯一权威来源。这些函数统一规范化 claims 和
-数据记录，确保 SQL 与 Milvus 的 ACL 过滤使用完全相同的规则。
+用户身份以 MongoDB 当前记录为权威；JWT 只证明登录身份并携带 ACL 版本。
+这些函数统一规范化数据记录，确保 SQL 与 Milvus 的 ACL 过滤使用相同规则。
 """
 
 from __future__ import annotations
@@ -98,10 +98,29 @@ _CONFIDENTIAL_KEYWORDS = (
 )
 
 
-def normalize_security_level(value: Any, default: str = "internal") -> str:
-    """返回有效的密级；未知值降级处理，不直接信任。"""
+def normalize_security_level(value: Any, default: str = "public") -> str:
+    """返回有效的文件密级；非法/缺失按当前策略回落 public。
+
+    文件仍受部门边界约束：public 只代表同部门内不再按密级拦截，
+    不代表跨部门可见。
+    """
     level = str(value or "").strip().lower()
     return level if level in _CLEARANCE_RANK else default
+
+
+def is_valid_clearance(value: Any) -> bool:
+    """判断用户密级是否为四个合法 ID 之一。"""
+    return str(value or "").strip().lower() in _CLEARANCE_RANK
+
+
+def normalize_user_clearance(value: Any) -> str:
+    """规范化用户密级；非法或缺失时回落到最低权限 public。
+
+    用户密级的 public 表示“用户可见范围最小”；文件密级的 public
+    表示“文件在部门内不按密级拦截”，两者语义方向相反。
+    """
+    level = str(value or "").strip().lower()
+    return level if level in _CLEARANCE_RANK else "public"
 
 
 def clearance_rank(value: Any) -> int:
@@ -151,17 +170,11 @@ def normalize_clearance(
     roles: Iterable[str] | None = None,
     role: Any = None,
 ) -> str:
-    """返回密级；显式值优先，否则按角色推导安全的默认值。"""
-    text = str(value or "").strip().lower()
-    if text in _CLEARANCE_RANK:
-        return text
+    """用户密级兼容入口：非法或缺失统一回落到 public。
 
-    role_set = set(normalize_roles(list(roles or []), role=role))
-    if "admin" in role_set or "legal" in role_set:
-        return "regulation"
-    if "hr" in role_set:
-        return "confidential"
-    return "internal"
+    ``roles/role`` 仅为兼容旧调用签名保留，不再用于推导或提升密级。
+    """
+    return normalize_user_clearance(value)
 
 
 def validate_claims(claims: dict[str, Any]) -> bool:
@@ -179,26 +192,29 @@ def validate_claims(claims: dict[str, Any]) -> bool:
     if "dept_id" in claims and claims["dept_id"] is not None:
         if not isinstance(claims["dept_id"], str):
             return False
+    if "ver" in claims:
+        version = claims["ver"]
+        if isinstance(version, bool) or not isinstance(version, int) or version < 0:
+            return False
+    if "typ" in claims and not isinstance(claims["typ"], str):
+        return False
     return True
 
 
 def derive_identity(user: dict[str, Any], claims: dict[str, Any] | None = None) -> tuple[list[str], str, str | None]:
-    """以 JWT claims 为权威，返回 (roles, clearance, department_id)。"""
-    claims = claims or {}
+    """以 MongoDB 用户记录为权威，返回 (roles, clearance, department_id)。
+
+    ``claims`` 仅为兼容旧调用签名保留：权限可能已被管理员修改，
+    token 中的 roles/clearance 不能继续作为业务授权依据。
+    """
+    del claims
     roles = normalize_roles(
-        claims.get("roles") if "roles" in claims else user.get("roles"),
+        user.get("roles"),
         role=user.get("role"),
-        department_id=claims.get("dept_id") if "dept_id" in claims else user.get("department_id"),
+        department_id=user.get("department_id"),
     )
-    clearance = normalize_clearance(
-        claims.get("clearance") if "clearance" in claims else user.get("clearance"),
-        roles=roles,
-        role=user.get("role"),
-    )
-    if "dept_id" in claims:
-        department_id = claims.get("dept_id")
-    else:
-        department_id = user.get("department_id")
+    clearance = normalize_user_clearance(user.get("clearance"))
+    department_id = user.get("department_id")
     department_id = str(department_id).strip() if department_id else None
     return roles, clearance, department_id
 
@@ -294,7 +310,7 @@ def can_access_record(
     record_dept = str(record.get("department_id") or "").strip()
     if record_dept and str(department_id or "").strip() not in {"", record_dept}:
         return False
-    level = normalize_security_level(record.get("security_level"), "internal")
+    level = normalize_security_level(record.get("security_level"))
     return clearance_rank(clearance) >= clearance_rank(level)
 
 

@@ -150,12 +150,15 @@ def match_rules(text: str, *, min_confidence: float = 0.85) -> IntentPrediction 
     normalized = normalize_text(text)
     if not normalized:
         return None
-
+    #strong 装"强信号"规则
     strong: list[tuple[Rule, list[str]]] = []
+    #weak 装"弱信号"规则
     weak: list[tuple[Rule, list[str]]] = []
     for rule in RULES:
+        #如果这条规则的"排除条件"里任意一个命中了当前文本，这条规则就不算数
         if any(p.search(normalized) for p in rule.compiled_negative()):
             continue
+        #从规则的关键词清单里，把用户那句话真正说中的词，全挑出来记成一个名单。
         matched = [p.pattern for p in rule.compiled() if p.search(normalized)]
         if not matched:
             continue
